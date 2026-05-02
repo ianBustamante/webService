@@ -1,9 +1,11 @@
-import { drizzle } from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
-import * as schema from './schema';
+import mysql from 'mysql2/promise';
 
-// Conexión a la base de datos sales_db
-const connectionString = 'postgres://postgres:0@localhost:5432/sales_db';
+const pool = mysql.createPool({
+    host: 'localhost',
+    user: 'root',
+    password: '',
+    database: 'sales',
+    port: 3306
+});
 
-const client = postgres(connectionString, { prepare: false });
-export const db = drizzle(client, { schema });
+export default pool;

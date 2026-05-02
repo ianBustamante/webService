@@ -1,8 +1,6 @@
-export class Customer {
-    constructor(
-        public id: string,
-        public name: string,
-        public email: string,
-        public purchaseHistory: String[] = []
-    ) {}
+export interface Customer {
+    code: string;
+    name: string;
+    email: string;
+    purchaseHistory: any[];
 }

@@ -1,69 +1,60 @@
-import { eq } from "drizzle-orm";
-
-import { db } from "../database/connection";
-import { customers } from "../database/schema";
-
+import pool from "../database/connection";
 import type { CustomerRepository } from "../../domain/repositories/customer.repository";
 import type { Customer } from "../../domain/entities/customer.entity";
 
 export class CustomerRepositoryImpl implements CustomerRepository {
 
     async create(customer: Customer): Promise<Customer> {
-        const [result] = await db.insert(customers).values({
-            id: customer.id,
-            name: customer.name,
-            email: customer.email,
-        });
+        const sql = `INSERT INTO customers (code, name, email) VALUES (?, ?, ?)`;
 
-        return {
-            ...customer
-        };
+        await pool.query(sql, [customer.code, customer.name, customer.email]);
+
+        return { ...customer };
     }
 
     async findAll(): Promise<Customer[]> {
-        const result = await db.select().from(customers);
+        const [rows] = await pool.query("SELECT * FROM customers");
 
-        return result.map(this.toDomain);
+        return (rows as any[]).map(row => this.toDomain(row));
     }
 
-    async findById(id: string): Promise<Customer | null> {
-        const [result] = await db
-            .select()
-            .from(customers)
-            .where(eq(customers.id, id));
+    async findById(code: string): Promise<Customer | null> {
+        const [rows] = await pool.query("SELECT * FROM customers WHERE code = ?", [code]);
+        const items = rows as any[];
 
-        return result ? this.toDomain(result) : null;
+        return items.length > 0 ? this.toDomain(items[0]) : null;
     }
 
-    async update(id: string, data: Partial<Customer>): Promise<Customer> {
-        await db
-            .update(customers)
-            .set({
-                name: data.name,
-                email: data.email,
-            })
-            .where(eq(customers.id, id));
+    async update(code: string, data: Partial<Customer>): Promise<Customer> {
+        const fields: string[] = [];
+        const values: any[] = [];
 
-        const updated = await this.findById(id);
+        if (data.name !== undefined) { fields.push("name = ?"); values.push(data.name); }
+        if (data.email !== undefined) { fields.push("email = ?"); values.push(data.email); }
 
-        if (!updated) {
-            throw new Error("Customer not found after update");
+        if (fields.length > 0) {
+            const sql = `UPDATE customers SET ${fields.join(", ")} WHERE code = ?`;
+            values.push(code);
+            await pool.query(sql, values);
         }
+
+        const updated = await this.findById(code);
+
+        if (!updated) throw new Error("Customer not found after update");
 
         return updated;
     }
 
-    async delete(id: string): Promise<void> {
-        await db.delete(customers).where(eq(customers.id, id));
+    async delete(code: string): Promise<void> {
+        await pool.query("DELETE FROM customers WHERE code = ?", [code]);
     }
 
-    // 🔥 Mapper DB → Domain
     private toDomain(row: any): Customer {
         return {
-            id: row.id,
+            code: row.code,
             name: row.name,
             email: row.email,
-            purchaseHistory: [], // aún no cargamos orders
+            purchaseHistory: [],
         };
     }
 }

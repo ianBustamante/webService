@@ -1,8 +1,8 @@
-import { CreateCustomerUseCase } from "../../application/use-cases/customer/create-customer.usecase";
-import { GetCustomerByIdUseCase } from "../../application/use-cases/customer/get-customer-by-id.usecase";
-import { UpdateCustomerUseCase } from "../../application/use-cases/customer/update-customer.usescase";
-import { DeleteCustomerUseCase } from "../../application/use-cases/customer/delete-customer.usecase";
-import { GetCustomersUseCase } from "../../application/use-cases/customer/get-customers.usecase";
+import type {DeleteCustomerUseCase} from "../../application/use-cases/customer/delete-customer.usecase.ts";
+import type {UpdateCustomerUseCase} from "../../application/use-cases/customer/update-customer.usescase.ts";
+import type {GetCustomerByIdUseCase} from "../../application/use-cases/customer/get-customer-by-id.usecase.ts";
+import type {GetCustomersUseCase} from "../../application/use-cases/customer/get-customers.usecase.ts";
+import type {CreateCustomerUseCase} from "../../application/use-cases/customer/create-customer.usecase.ts";
 
 export class CustomerController {
     constructor(
@@ -15,7 +15,13 @@ export class CustomerController {
 
     async getAll() {
         try {
-            return await this.getAllCustomers.execute();
+            const customers = await this.getAllCustomers.execute();
+
+            return {
+                success: true,
+                data: customers
+            };
+
         } catch (error) {
             return this.handleError(error);
         }
@@ -23,7 +29,13 @@ export class CustomerController {
 
     async getById(id: string) {
         try {
-            return await this.getByIdCustomer.execute(id);
+            const customer = await this.getByIdCustomer.execute(id);
+
+            return {
+                success: true,
+                data: customer
+            };
+
         } catch (error) {
             return this.handleError(error);
         }
@@ -32,7 +44,14 @@ export class CustomerController {
     async create(data: any) {
         try {
             this.validateCreate(data);
-            return await this.createCustomer.execute(data);
+
+            const customer = await this.createCustomer.execute(data);
+
+            return {
+                success: true,
+                data: customer
+            };
+
         } catch (error) {
             return this.handleError(error);
         }
@@ -40,7 +59,13 @@ export class CustomerController {
 
     async update(id: string, data: any) {
         try {
-            return await this.updateCustomer.execute(id, data);
+            const customer = await this.updateCustomer.execute(id, data);
+
+            return {
+                success: true,
+                data: customer
+            };
+
         } catch (error) {
             return this.handleError(error);
         }
@@ -48,14 +73,19 @@ export class CustomerController {
 
     async delete(id: string) {
         try {
-            return await this.deleteCustomer.execute(id);
+            await this.deleteCustomer.execute(id);
+
+            return {
+                success: true,
+                data: null
+            };
+
         } catch (error) {
             return this.handleError(error);
         }
     }
 
     private validateCreate(data: any) {
-        // Ajusta estos campos según lo que pida tu tabla de clientes en la base de datos
         if (!data.name) throw new Error("Customer name is required");
         if (!data.email) throw new Error("Email is required");
     }

@@ -1,7 +1,4 @@
-import { eq } from "drizzle-orm";
-
-import { db } from "../database/connection";
-import { products } from "../database/schema";
+import pool from "../database/connection";
 
 import type { ProductRepository } from "../../domain/repositories/product.repository";
 import { Product } from "../../domain/entities/product.entity";
@@ -13,46 +10,54 @@ export class ProductRepositoryImpl implements ProductRepository {
             throw new Error("Product code is required");
         }
 
-        await db.insert(products).values({
-            code: product.code,
-            description: product.description,
-            category: product.category,
-            price: product.price.toString(), // ⚠️ decimal → string
-            stock: product.stock,
-            taxable: product.taxable,
-        });
+        const sql = `INSERT INTO products (code, description, category, price, stock, taxable) 
+                     VALUES (?, ?, ?, ?, ?, ?)`;
+
+        // En MariaDB, boolean se guarda como 1 o 0
+        const isTaxable = product.taxable ? 1 : 0;
+
+        await pool.query(sql, [
+            product.code,
+            product.description,
+            product.category,
+            product.price,
+            product.stock,
+            isTaxable
+        ]);
 
         return product;
     }
 
     async findAll(): Promise<Product[]> {
-        const result = await db.select().from(products);
+        // Ejecutamos la consulta y sacamos las filas (rows)
+        const [rows] = await pool.query("SELECT * FROM products");
 
-        return result.map(this.toDomain);
+        return (rows as any[]).map(row => this.toDomain(row));
     }
 
     async findByCode(code: string): Promise<Product | null> {
-        const [result] = await db
-            .select()
-            .from(products)
-            .where(eq(products.code, code));
+        const [rows] = await pool.query("SELECT * FROM products WHERE code = ?", [code]);
+        const items = rows as any[];
 
-        return result ? this.toDomain(result) : null;
+        return items.length > 0 ? this.toDomain(items[0]) : null;
     }
 
     async update(code: string, data: Partial<Product>): Promise<Product> {
-        const updateData: any = {};
+        // Construimos el UPDATE de forma dinámica
+        const fields: string[] = [];
+        const values: any[] = [];
 
-        if (data.description !== undefined) updateData.description = data.description;
-        if (data.category !== undefined) updateData.category = data.category;
-        if (data.price !== undefined) updateData.price = data.price.toString();
-        if (data.stock !== undefined) updateData.stock = data.stock;
-        if (data.taxable !== undefined) updateData.taxable = data.taxable;
+        if (data.description !== undefined) { fields.push("description = ?"); values.push(data.description); }
+        if (data.category !== undefined) { fields.push("category = ?"); values.push(data.category); }
+        if (data.price !== undefined) { fields.push("price = ?"); values.push(data.price); }
+        if (data.stock !== undefined) { fields.push("stock = ?"); values.push(data.stock); }
+        if (data.taxable !== undefined) { fields.push("taxable = ?"); values.push(data.taxable ? 1 : 0); }
 
-        await db
-            .update(products)
-            .set(updateData)
-            .where(eq(products.code, code));
+        if (fields.length > 0) {
+            const sql = `UPDATE products SET ${fields.join(", ")} WHERE code = ?`;
+            values.push(code); // Añadimos el código al final para el WHERE
+            await pool.query(sql, values);
+        }
 
         const updated = await this.findByCode(code);
 
@@ -64,7 +69,7 @@ export class ProductRepositoryImpl implements ProductRepository {
     }
 
     async delete(code: string): Promise<void> {
-        await db.delete(products).where(eq(products.code, code));
+        await pool.query("DELETE FROM products WHERE code = ?", [code]);
     }
 
     // 🔥 Mapper DB → Domain
@@ -75,7 +80,7 @@ export class ProductRepositoryImpl implements ProductRepository {
             row.category,
             Number(row.price),
             row.stock,
-            row.taxable
+            Boolean(row.taxable) // Convertimos el 1 o 0 de MariaDB a Boolean para tu App
         );
     }
 }
